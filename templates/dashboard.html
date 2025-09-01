@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center mb-4">
+        <div>
+            <h2 class="mb-2" style="font-size: 1.75rem; font-weight: 600; color: var(--text-primary);">Dashboard</h2>
+        </div>
+        {% if current_user.role == 'leader' %}
+            <a href="{{ url_for('create_task') }}" class="btn btn-primary mt-3 mt-sm-0">
+                <i class="fas fa-plus me-2"></i>Create New Task
+            </a>
+        {% endif %}
+    </div>
+
+    <!-- Overdue Tasks Alert -->
+    {% if overdue_tasks %}
+    <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+        <i class="fas fa-exclamation-triangle me-3 fa-lg"></i>
+        <div class="flex-grow-1">
+            <h5 class="alert-heading mb-1">⚠️ Overdue Tasks Alert</h5>
+            <p class="mb-0">You have <strong>{{ overdue_tasks|length }} overdue tasks</strong> that require immediate attention.</p>
+        </div>
+        <a href="{{ url_for('overdue_tasks') }}" class="btn btn-outline-danger btn-sm">
+            <i class="fas fa-clock me-1"></i>View All
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Statistics Cards -->
+    <div class="row g-4 mb-5">
+        <div class="col-sm-6 col-lg-3">
+            <div class="stats-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <p class="text-muted mb-2 fw-medium text-uppercase" style="font-size: 0.75rem; letter-spacing: 1px;">Total Tasks</p>
+                        <h2 class="fw-bold mb-0" style="font-size: 2.5rem; background: linear-gradient(135deg, #3b82f6, #06b6d4); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">{{ tasks|length }}</h2>
+                    </div>
+                    <div class="text-primary" style="font-size: 3rem; opacity: 0.3;">
+                        <i class="fas fa-tasks"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="stats-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <p class="text-muted mb-2 fw-medium text-uppercase" style="font-size: 0.75rem; letter-spacing: 1px;">Pending</p>
+                        <h2 class="fw-bold mb-0" style="font-size: 2.5rem; background: linear-gradient(135deg, #f59e0b, #f97316); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">{{ tasks|selectattr('status', 'equalto', 'pending')|list|length }}</h2>
+                    </div>
+                    <div style="color: var(--warning-color); font-size: 3rem; opacity: 0.3;">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+                        <div class="col-sm-6 col-lg-3">
+            <div class="stats-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <p class="text-muted mb-2 fw-medium text-uppercase" style="font-size: 0.75rem; letter-spacing: 1px;">In Progress</p>
+                        <h2 class="fw-bold mb-0" style="font-size: 2.5rem; background: linear-gradient(135deg, #3b82f6, #06b6d4); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">{{ tasks|selectattr('status', 'equalto', 'in_progress')|list|length }}</h2>
+                    </div>
+                    <div style="color: #3b82f6; font-size: 3rem; opacity: 0.3;">
+                        <i class="fas fa-spinner"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="stats-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <p class="text-muted mb-2 fw-medium text-uppercase" style="font-size: 0.75rem; letter-spacing: 1px;">Submitted</p>
+                        <h2 class="fw-bold mb-0" style="font-size: 2.5rem; background: linear-gradient(135deg, #f59e0b, #fbbf24); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">{{ tasks|selectattr('status', 'equalto', 'submitted')|list|length }}</h2>
+                    </div>
+                    <div style="color: #f59e0b; font-size: 3rem; opacity: 0.3;">
+                        <i class="fas fa-clipboard-check"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Second row of stats for completed -->
+    <div class="row g-4 mb-5">
+        <div class="col-sm-6 col-lg-3">
+            <div class="stats-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <p class="text-muted mb-2 fw-medium text-uppercase" style="font-size: 0.75rem; letter-spacing: 1px;">Completed</p>
+                        <h2 class="fw-bold mb-0" style="font-size: 2.5rem; background: linear-gradient(135deg, #10b981, #059669); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">{{ tasks|selectattr('status', 'equalto', 'completed')|list|length }}</h2>
+                    </div>
+                    <div style="color: var(--success-color); font-size: 3rem; opacity: 0.3;">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if current_user.role == 'leader' %}
+    <!-- Tasks Section for Leaders -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="section-title mb-0">
+                <i class="fas fa-clipboard-list me-2"></i>My Created Tasks
+            </h3>
+        </div>
+        <div class="card-body p-4">
+            {% if tasks %}
+                <div class="row g-4">
+                    {% for task in tasks %}
+                        <div class="col-md-6 col-xl-4">
+                            <div class="card task-card h-100 status-{{ task.status }} priority-{{ task.priority }}">
+                                <div class="card-body d-flex flex-column">
+                                    <div class="mb-3">
+                                        <h5 class="card-title fw-semibold mb-2">{{ task.title }}</h5>
+                                        <p class="card-text text-muted small lh-base">{{ task.description[:120] }}{% if task.description|length > 120 %}...{% endif %}</p>
+                                    </div>
+                                    
+                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                        <span class="badge" style="background-color: {{ 'var(--warning-color)' if task.status == 'pending' else '#3b82f6' if task.status == 'in_progress' else '#f59e0b' if task.status == 'submitted' else 'var(--success-color)' }}; color: white;">
+                                            <i class="fas fa-{{ 'clock' if task.status == 'pending' else 'spinner' if task.status == 'in_progress' else 'clipboard-check' if task.status == 'submitted' else 'check' }} me-1"></i>
+                                            {{ task.status.replace('_', ' ').title() }}
+                                        </span>
+                                        <span class="badge" style="background-color: {{ 'var(--danger-color)' if task.priority == 'high' else 'var(--warning-color)' if task.priority == 'medium' else 'var(--success-color)' }}; color: white;">
+                                            {{ task.priority.title() }} Priority
+                                        </span>
+                                    </div>
+                                    
+                                    <div class="text-muted small mb-3 d-flex align-items-center">
+                                        <i class="fas fa-calendar-alt me-2"></i>
+                                        <span>Due: {{ task.end_date.strftime('%b %d, %Y') }}</span>
+                                    </div>
+                                    
+                                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                                        <a href="{{ url_for('view_task', task_id=task.id) }}" class="btn btn-outline-primary btn-sm">
+                                            <i class="fas fa-eye me-1"></i>View Details
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <div class="mb-4">
+                        <i class="fas fa-plus-circle fa-4x text-muted" style="opacity: 0.5;"></i>
+                    </div>
+                    <h4 class="text-muted mb-3">No Tasks</h4>
+                    <a href="{{ url_for('create_task') }}" class="btn btn-primary">
+                        <i class="fas fa-plus me-2"></i>Create Your First Task
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <!-- Quick Actions for Team Members -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="section-title mb-0">
+                <i class="fas fa-bolt me-2"></i>Quick Actions
+            </h3>
+        </div>
+        <div class="card-body p-4">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="d-flex align-items-center p-4 bg-light rounded">
+                        <div class="me-3">
+                            <i class="fas fa-tasks fa-2x text-primary"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <h5 class="mb-1">View My Tasks</h5>
+                            <p class="text-muted mb-2 small">See all your assigned tasks and manage their progress</p>
+                            <a href="{{ url_for('my_tasks') }}" class="btn btn-primary btn-sm">
+                                <i class="fas fa-arrow-right me-1"></i>Go to Tasks
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="d-flex align-items-center p-4 bg-light rounded">
+                        <div class="me-3">
+                            <i class="fas fa-comments fa-2x text-info"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <h5 class="mb-1">AI Assistant</h5>
+                            <p class="text-muted mb-2 small">Get help with task management and project questions</p>
+                            <a href="{{ url_for('chat') }}" class="btn btn-info btn-sm">
+                                <i class="fas fa-arrow-right me-1"></i>Start Chat
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Submission Modals -->
+{% for task in tasks %}
+    {% if task.status == 'in_progress' and current_user.role != 'leader' %}
+    <div class="modal fade" id="submitModal{{ task.id }}" tabindex="-1" aria-labelledby="submitModalLabel{{ task.id }}" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="submitModalLabel{{ task.id }}">Submit Task: {{ task.title }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form action="{{ url_for('submit_task', task_id=task.id) }}" method="post">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="submission_notes{{ task.id }}" class="form-label">Submission Notes</label>
+                            <textarea class="form-control" id="submission_notes{{ task.id }}" name="submission_notes" rows="4" placeholder="Describe what you've completed, any challenges faced, or additional notes for the team leader..."></textarea>
+                        </div>
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Submitted tasks require leader approval.
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane me-1"></i>Submit Task
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endfor %}
+
+{% endblock %}

@@ -1,0 +1,403 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="pt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>{{ task.title }}</h2>
+            <div class="mt-2">
+                <span class="badge bg-{{ 'warning' if task.status == 'pending' else 'info' if task.status == 'in_progress' else 'warning' if task.status == 'submitted' else 'success' }} me-2">
+                    {{ task.status.replace('_', ' ').title() }}
+                </span>
+                <span class="badge bg-{{ 'danger' if task.priority == 'high' else 'warning' if task.priority == 'medium' else 'success' }}">
+                    {{ task.priority.title() }} Priority
+                </span>
+            </div>
+        </div>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+        </a>
+    </div>
+
+    <div class="row">
+        <!-- Main Task Details -->
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Task Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong>Created by:</strong> {{ task.creator.username }}
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Created on:</strong> {{ task.created_at.strftime('%Y-%m-%d %H:%M') }}
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong>Start Date:</strong> {{ task.start_date.strftime('%Y-%m-%d') }}
+                        </div>
+                        <div class="col-md-6">
+                            <strong>End Date:</strong> {{ task.end_date.strftime('%Y-%m-%d') }}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Description:</strong>
+                        <p class="mt-2">{{ task.description }}</p>
+                    </div>
+                    
+                    <!-- Main Task Submission Form -->
+                    {% set task_assignments = task.assignments.all() %}
+                    {% if current_user.role != 'leader' and task_assignments|length > 0 and task_assignments[0].user_id == current_user.id %}
+                        {% if task.status == 'pending' %}
+                        <div class="mt-4 p-3 bg-info bg-opacity-10 rounded">
+                            <h6><i class="fas fa-play me-2"></i>Start Task</h6>
+                            <p class="mb-3">This task is assigned to you. Click to start working on it.</p>
+                            <a href="{{ url_for('update_task_status', task_id=task.id, status='in_progress') }}" class="btn btn-success">
+                                <i class="fas fa-play me-1"></i>Start Task
+                            </a>
+                        </div>
+                        {% elif task.status == 'in_progress' %}
+                        <div class="mt-4 p-3 bg-light rounded">
+                            <h6><i class="fas fa-check-circle me-2"></i>Complete Task</h6>
+                            <p class="text-muted mb-3">Mark this task as completed and provide details about your work.</p>
+                            <form action="{{ url_for('submit_task', task_id=task.id) }}" method="post">
+                                <div class="mb-3">
+                                    <label for="completion_description" class="form-label">Task Completion Description <span class="text-danger">*</span></label>
+                                    <textarea class="form-control" name="submission_notes" rows="4" 
+                                              placeholder="Describe what you have completed, deliverables, outcomes, and any important details..." 
+                                              required minlength="10" maxlength="1000"></textarea>
+                                    <div class="form-text">Please provide a detailed description of what you accomplished in this task.</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Task Status</label>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="taskCompleted" required>
+                                        <label class="form-check-label fw-medium" for="taskCompleted">
+                                            I confirm that this task has been completed successfully
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="alert alert-info">
+                                    <i class="fas fa-info-circle me-2"></i>
+                                    <strong>Note:</strong> Once submitted, this task will be sent to your team leader for review and approval.
+                                </div>
+                                <button type="submit" class="btn btn-success btn-lg">
+                                    <i class="fas fa-check-circle me-1"></i>Complete & Submit Task
+                                </button>
+                            </form>
+                        </div>
+                        {% elif task.status == 'submitted' %}
+                        <div class="mt-4 p-3 bg-warning bg-opacity-10 rounded">
+                            <h6><i class="fas fa-clock me-2"></i>Task Submitted</h6>
+                            <p class="mb-0">This task has been submitted for review by your team leader.</p>
+                            {% if task.submission_notes %}
+                                <p class="mt-2 mb-0"><strong>Your notes:</strong> {{ task.submission_notes }}</p>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    {% elif current_user.role == 'leader' and task.status == 'submitted' %}
+                        <div class="mt-4 p-3 bg-success bg-opacity-10 rounded">
+                            <h6><i class="fas fa-clipboard-check me-2"></i>Review Submitted Task</h6>
+                            {% if task.submission_notes %}
+                                <p class="mb-3"><strong>Submission Notes:</strong> {{ task.submission_notes }}</p>
+                            {% endif %}
+                            <div class="d-flex gap-2">
+                                <a href="{{ url_for('update_task_status', task_id=task.id, status='completed') }}" class="btn btn-success">
+                                    <i class="fas fa-check me-1"></i>Approve Task
+                                </a>
+                                <a href="{{ url_for('update_task_status', task_id=task.id, status='in_progress') }}" class="btn btn-warning">
+                                    <i class="fas fa-undo me-1"></i>Request Changes
+                                </a>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Subtasks -->
+            {% if subtasks %}
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-list me-2"></i>Subtasks ({{ subtasks|length }})</h5>
+                </div>
+                <div class="card-body">
+                    {% for subtask in subtasks %}
+                        <div class="card mb-3 status-{{ subtask.status }}">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div class="flex-grow-1">
+                                        <h6 class="card-title">{{ subtask.title }}</h6>
+                                        <p class="card-text text-muted">{{ subtask.description }}</p>
+                                        
+                                        <div class="d-flex align-items-center">
+                                            <span class="badge bg-{{ 'warning' if subtask.status == 'pending' else 'info' if subtask.status == 'in_progress' else 'warning' if subtask.status == 'submitted' else 'success' }} me-2">
+                                                {{ subtask.status.replace('_', ' ').title() }}
+                                            </span>
+                                            
+                                            {% set subtask_assign_list = subtask.assignments.all() %}
+                                            {% if subtask_assign_list %}
+                                                {% for assignment in subtask_assign_list %}
+                                                    <span class="badge bg-light text-dark me-2">
+                                                        <i class="fas fa-user me-1"></i>{{ assignment.assignee.username }}
+                                                    </span>
+                                                {% endfor %}
+                                            {% endif %}
+                                            
+                                            <small class="text-muted">
+                                                <i class="fas fa-calendar me-1"></i>
+                                                Due: {{ subtask.end_date.strftime('%Y-%m-%d') }}
+                                            </small>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="ms-3">
+{% set subtask_assignments = subtask.assignments.all() %}
+                                        {% if current_user.role != 'leader' and subtask_assignments|length > 0 and subtask_assignments[0].user_id == current_user.id %}
+                                            {% if subtask.status == 'pending' %}
+                                                <a href="{{ url_for('update_task_status', task_id=subtask.id, status='in_progress') }}" 
+                                                   class="btn btn-sm btn-success">Start</a>
+                                            {% elif subtask.status == 'in_progress' %}
+                                                <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#completeSubtaskModal{{ subtask.id }}">
+                                                    <i class="fas fa-check-circle me-1"></i>Complete
+                                                </button>
+                                            {% elif subtask.status == 'submitted' %}
+                                                <i class="fas fa-clipboard-check text-warning fa-2x"></i>
+                                            {% elif subtask.status == 'completed' %}
+                                                <i class="fas fa-check-circle text-success fa-2x"></i>
+                                            {% endif %}
+                                        {% elif subtask.status == 'completed' %}
+                                            <i class="fas fa-check-circle text-success fa-2x"></i>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-md-4">
+            <!-- Progress Summary -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Progress Overview</h6>
+                </div>
+                <div class="card-body">
+                    {% set total_subtasks = subtasks|length %}
+                    {% set completed_subtasks = subtasks|selectattr('status', 'equalto', 'completed')|list|length %}
+                    {% set in_progress_subtasks = subtasks|selectattr('status', 'equalto', 'in_progress')|list|length %}
+                    {% set submitted_subtasks = subtasks|selectattr('status', 'equalto', 'submitted')|list|length %}
+                    {% set pending_subtasks = subtasks|selectattr('status', 'equalto', 'pending')|list|length %}
+                    
+                    {% if total_subtasks > 0 %}
+                        {% set progress_percentage = (completed_subtasks / total_subtasks * 100)|round|int %}
+                        
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-2">
+                                <span>Overall Progress</span>
+                                <span>{{ progress_percentage }}%</span>
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar bg-success" style="width: {{ progress_percentage }}%"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="row text-center">
+                            <div class="col-3">
+                                <div class="text-success">
+                                    <strong>{{ completed_subtasks }}</strong><br>
+                                    <small>Completed</small>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="text-info">
+                                    <strong>{{ in_progress_subtasks }}</strong><br>
+                                    <small>In Progress</small>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="text-warning">
+                                    <strong>{{ submitted_subtasks }}</strong><br>
+                                    <small>Submitted</small>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="text-secondary">
+                                    <strong>{{ pending_subtasks }}</strong><br>
+                                    <small>Pending</small>
+                                </div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <p class="text-muted text-center">No subtasks available</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Team Assignments -->
+            {% if assignments %}
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="fas fa-users me-2"></i>Team Assignments</h6>
+                </div>
+                <div class="card-body">
+                    {% for assignment in assignments %}
+                        <div class="d-flex align-items-center mb-2">
+                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" 
+                                 style="width: 35px; height: 35px;">
+                                {{ assignment.assignee.username[0].upper() }}
+                            </div>
+                            <div>
+                                <div class="fw-bold">{{ assignment.assignee.username }}</div>
+                                <small class="text-muted">{{ assignment.assignee.email }}</small>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Subtask Completion Modals -->
+{% for subtask in subtasks %}
+{% set subtask_assignments = subtask.assignments.all() %}
+{% if current_user.role != 'leader' and subtask_assignments|length > 0 and subtask_assignments[0].user_id == current_user.id and subtask.status == 'in_progress' %}
+<div class="modal fade" id="completeSubtaskModal{{ subtask.id }}" tabindex="-1" aria-labelledby="completeSubtaskModalLabel{{ subtask.id }}" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="completeSubtaskModalLabel{{ subtask.id }}">
+                    <i class="fas fa-check-circle me-2"></i>Complete Subtask: {{ subtask.title }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('submit_task', task_id=subtask.id) }}" method="post">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Subtask:</strong> {{ subtask.description }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="subtaskCompletionDescription{{ subtask.id }}" class="form-label">
+                            Subtask Completion Description <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" name="submission_notes" id="subtaskCompletionDescription{{ subtask.id }}" 
+                                  rows="4" placeholder="Describe what you have completed for this subtask, deliverables, outcomes, and any important details..." 
+                                  required minlength="10" maxlength="1000"></textarea>
+                        <div class="form-text">Please provide a detailed description of what you accomplished in this subtask.</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Subtask Status</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="subtaskCompleted{{ subtask.id }}" required>
+                            <label class="form-check-label fw-medium" for="subtaskCompleted{{ subtask.id }}">
+                                I confirm that this subtask has been completed successfully
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Note:</strong> Once submitted, this subtask will be sent to your team leader for review and approval.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Cancel
+                    </button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-check-circle me-1"></i>Complete & Submit Subtask
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+<script>
+// Enhanced form validation and user experience
+document.addEventListener('DOMContentLoaded', function() {
+    // Add character counter to all textarea elements
+    const textareas = document.querySelectorAll('textarea[name="submission_notes"]');
+    
+    textareas.forEach(function(textarea) {
+        const maxLength = textarea.getAttribute('maxlength') || 1000;
+        const minLength = textarea.getAttribute('minlength') || 10;
+        
+        // Create character counter element
+        const counter = document.createElement('div');
+        counter.className = 'form-text text-end';
+        counter.style.fontSize = '0.875rem';
+        
+        // Insert counter after textarea
+        textarea.parentNode.insertBefore(counter, textarea.nextSibling);
+        
+        // Update counter function
+        function updateCounter() {
+            const currentLength = textarea.value.length;
+            counter.textContent = `${currentLength}/${maxLength} characters`;
+            
+            // Change color based on length
+            if (currentLength < minLength) {
+                counter.className = 'form-text text-end text-danger';
+                counter.textContent += ` (minimum ${minLength} characters required)`;
+            } else if (currentLength > maxLength * 0.9) {
+                counter.className = 'form-text text-end text-warning';
+            } else {
+                counter.className = 'form-text text-end text-success';
+            }
+        }
+        
+        // Initial update
+        updateCounter();
+        
+        // Update on input
+        textarea.addEventListener('input', updateCounter);
+    });
+    
+    // Enhanced form submission validation
+    const forms = document.querySelectorAll('form[action*="submit_task"]');
+    
+    forms.forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+            const textarea = form.querySelector('textarea[name="submission_notes"]');
+            const checkbox = form.querySelector('input[type="checkbox"][required]');
+            
+            if (textarea && textarea.value.trim().length < 10) {
+                e.preventDefault();
+                alert('Please provide a detailed completion description (minimum 10 characters).');
+                textarea.focus();
+                return false;
+            }
+            
+            if (checkbox && !checkbox.checked) {
+                e.preventDefault();
+                alert('Please confirm that the task has been completed successfully.');
+                checkbox.focus();
+                return false;
+            }
+            
+            // Show loading state
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Submitting...';
+            }
+        });
+    });
+});
+</script>
+
+{% endblock %}

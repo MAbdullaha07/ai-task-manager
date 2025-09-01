@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center mb-4">
+        <div>
+            <h2 class="mb-2" style="font-size: 1.75rem; font-weight: 600; color: var(--text-primary);">Overdue Tasks</h2>
+        </div>
+        <div class="d-flex gap-2 mt-3 mt-sm-0">
+            <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-arrow-left me-1"></i>Back to Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Overdue Tasks Alert -->
+    {% if overdue_tasks %}
+    <div class="alert alert-warning d-flex align-items-center mb-4" role="alert">
+        <i class="fas fa-exclamation-triangle me-3 fa-lg text-warning"></i>
+        <div class="flex-grow-1">
+            <h5 class="alert-heading mb-1">⚠️ Attention Required</h5>
+            <p class="mb-0">You have <strong>{{ overdue_tasks|length }} overdue tasks</strong>. Please prioritize these tasks to avoid project delays.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Overdue Tasks Section -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="section-title mb-0">
+                <i class="fas fa-clock me-2 text-danger"></i>Overdue Tasks
+                <span class="badge bg-danger ms-2">{{ overdue_tasks|length }}</span>
+            </h3>
+        </div>
+        <div class="card-body p-4">
+            {% if overdue_tasks %}
+                <div class="row g-4">
+                    {% for task in overdue_tasks %}
+                        <div class="col-md-6 col-xl-4">
+                            <div class="card task-card h-100 status-{{ task.status }} priority-{{ task.priority }}" style="border-left: 4px solid var(--danger-color);">
+                                <div class="card-body d-flex flex-column">
+                                    <!-- Overdue Badge -->
+                                    <div class="mb-2">
+                                        <span class="badge bg-danger">
+                                            <i class="fas fa-exclamation-triangle me-1"></i>
+                                            {{ task.end_date|days_overdue }} days overdue
+                                        </span>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <h5 class="card-title fw-semibold mb-2">{{ task.title }}</h5>
+                                        <p class="card-text text-muted small lh-base">{{ task.description[:120] }}{% if task.description|length > 120 %}...{% endif %}</p>
+                                    </div>
+                                    
+                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                        <span class="badge" style="background-color: {{ 'var(--warning-color)' if task.status == 'pending' else '#3b82f6' if task.status == 'in_progress' else '#f59e0b' if task.status == 'submitted' else 'var(--success-color)' }}; color: white;">
+                                            <i class="fas fa-{{ 'clock' if task.status == 'pending' else 'spinner' if task.status == 'in_progress' else 'clipboard-check' if task.status == 'submitted' else 'check' }} me-1"></i>
+                                            {{ task.status.replace('_', ' ').title() }}
+                                        </span>
+                                        <span class="badge" style="background-color: {{ 'var(--danger-color)' if task.priority == 'high' else 'var(--warning-color)' if task.priority == 'medium' else 'var(--success-color)' }}; color: white;">
+                                            {{ task.priority.title() }} Priority
+                                        </span>
+                                    </div>
+                                    
+                                    <div class="text-danger small mb-3 d-flex align-items-center">
+                                        <i class="fas fa-calendar-times me-2"></i>
+                                        <span>Due: {{ task.end_date.strftime('%b %d, %Y') }}</span>
+                                    </div>
+                                    
+                                    <!-- Show assigned user for leaders -->
+                                    {% if current_user.role == 'leader' and task.assignments %}
+                                    <div class="text-muted small mb-3 d-flex align-items-center">
+                                        <i class="fas fa-user me-2"></i>
+                                        <span>Assigned to: {{ task.assignments[0].assignee.username }}</span>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                                        <a href="{{ url_for('view_task', task_id=task.id) }}" class="btn btn-outline-primary btn-sm">
+                                            <i class="fas fa-eye me-1"></i>View Details
+                                        </a>
+                                        
+                                        <!-- Action buttons for team members -->
+                                        {% if current_user.role != 'leader' and task.status != 'completed' %}
+                                            {% if task.status == 'pending' %}
+                                                <a href="{{ url_for('update_task_status', task_id=task.id, status='in_progress') }}" 
+                                                   class="btn btn-warning btn-sm">
+                                                   <i class="fas fa-play me-1"></i>Start Now
+                                                </a>
+                                            {% elif task.status == 'in_progress' %}
+                                                <a href="{{ url_for('submit_overdue_task', task_id=task.id) }}" class="btn btn-danger btn-sm">
+                                                    <i class="fas fa-paper-plane me-1"></i>Submit
+                                                </a>
+                                            {% endif %}
+                                        {% endif %}
+                                        
+                                        <!-- Action buttons for leaders -->
+                                        {% if current_user.role == 'leader' and task.status == 'submitted' %}
+                                            <div class="d-flex gap-1">
+                                                <a href="{{ url_for('update_task_status', task_id=task.id, status='completed') }}" 
+                                                   class="btn btn-success btn-sm" title="Approve & Complete">
+                                                   <i class="fas fa-check"></i>
+                                                </a>
+                                                <a href="{{ url_for('update_task_status', task_id=task.id, status='in_progress') }}" 
+                                                   class="btn btn-warning btn-sm" title="Request Changes">
+                                                   <i class="fas fa-undo"></i>
+                                                </a>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                
+                <!-- Summary Section -->
+                <div class="row mt-5">
+                    <div class="col-12">
+                        <div class="alert alert-info">
+                            <h6 class="alert-heading">📊 Overdue Summary</h6>
+                            <div class="row text-center mt-3">
+                                <div class="col-md-3">
+                                    <strong>{{ overdue_tasks|selectattr('status', 'equalto', 'pending')|list|length }}</strong>
+                                    <br><small class="text-muted">Not Started</small>
+                                </div>
+                                <div class="col-md-3">
+                                    <strong>{{ overdue_tasks|selectattr('status', 'equalto', 'in_progress')|list|length }}</strong>
+                                    <br><small class="text-muted">In Progress</small>
+                                </div>
+                                <div class="col-md-3">
+                                    <strong>{{ overdue_tasks|selectattr('status', 'equalto', 'submitted')|list|length }}</strong>
+                                    <br><small class="text-muted">Awaiting Review</small>
+                                </div>
+                                <div class="col-md-3">
+                                    <strong>{{ overdue_tasks|selectattr('priority', 'equalto', 'high')|list|length }}</strong>
+                                    <br><small class="text-muted">High Priority</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+            {% else %}
+                <div class="text-center py-5">
+                    <div class="mb-4">
+                        <i class="fas fa-check-circle fa-4x text-success" style="opacity: 0.5;"></i>
+                    </div>
+                    <h4 class="text-success mb-3">🎉 No Overdue Tasks!</h4>
+                    <p class="text-muted">Great job! All your tasks are on track.</p>
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Dashboard
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}

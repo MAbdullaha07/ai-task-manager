@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit Overdue Task - AI Task Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .container {
+            max-width: 800px;
+        }
+        .card {
+            border: none;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            border-radius: 15px;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+        }
+        .overdue-badge {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .task-info {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .task-priority {
+            padding: 0.25rem 0.75rem;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .priority-high {
+            background: #ffebee;
+            color: #c62828;
+        }
+        .priority-medium {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+        .priority-low {
+            background: #e8f5e8;
+            color: #2e7d32;
+        }
+        .form-control, .form-select {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            padding: 0.75rem;
+            transition: all 0.3s ease;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 25px;
+            padding: 0.75rem 2rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        .btn-secondary {
+            border-radius: 25px;
+            padding: 0.75rem 2rem;
+            font-weight: 600;
+        }
+        .file-upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 10px;
+            padding: 2rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+        .file-upload-area:hover {
+            border-color: #667eea;
+            background: #f0f2ff;
+        }
+        .file-upload-area.dragover {
+            border-color: #667eea;
+            background: #e6ebff;
+        }
+        .file-info {
+            font-size: 0.9rem;
+            color: #6c757d;
+            margin-top: 0.5rem;
+        }
+        .selected-files {
+            margin-top: 1rem;
+        }
+        .file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #e9ecef;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            margin-bottom: 0.5rem;
+        }
+        .alert {
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <div class="card">
+                    <div class="card-header text-center">
+                        <h4 class="mb-0">
+                            <i class="fas fa-clock me-2"></i>
+                            Submit Overdue Task
+                        </h4>
+                    </div>
+                    <div class="card-body p-4">
+                        <!-- Overdue Badge -->
+                        <div class="overdue-badge">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            Task is {{ task.end_date | days_overdue }} days overdue
+                        </div>
+
+                        <!-- Task Information -->
+                        <div class="task-info">
+                            <h5 class="mb-3">{{ task.title }}</h5>
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <strong>Priority:</strong>
+                                    <span class="task-priority priority-{{ task.priority }}">
+                                        {{ task.priority.title() }}
+                                    </span>
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>Due Date:</strong>
+                                    <span class="text-danger">{{ task.end_date.strftime('%B %d, %Y') }}</span>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <strong>Description:</strong>
+                                <p class="mb-0 mt-2">{{ task.description }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Submission Form -->
+                        <form method="POST" enctype="multipart/form-data">
+                            {{ form.hidden_tag() }}
+                            
+                            <!-- Description Field -->
+                            <div class="mb-4">
+                                {{ form.description.label(class="form-label fw-bold") }}
+                                <div class="text-muted small mb-2">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Please explain what you completed, any challenges faced, and the delay reason.
+                                </div>
+                                {{ form.description(class="form-control", rows="6") }}
+                                {% if form.description.errors %}
+                                    <div class="text-danger mt-1">
+                                        {% for error in form.description.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            <!-- File Upload Field -->
+                            <div class="mb-4">
+                                {{ form.files.label(class="form-label fw-bold") }}
+                                <div class="text-muted small mb-2">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Upload your completed work, code files, documents, or any relevant materials (Max 16MB per file).
+                                </div>
+                                
+                                <div class="file-upload-area" id="fileUploadArea">
+                                    <div class="upload-icon mb-3">
+                                        <i class="fas fa-cloud-upload-alt fa-3x text-muted"></i>
+                                    </div>
+                                    <h6>Drag & Drop files here</h6>
+                                    <p class="text-muted">or click to browse</p>
+                                    {{ form.files(class="form-control", style="display: none;", accept=".txt,.pdf,.png,.jpg,.jpeg,.gif,.doc,.docx,.py,.js,.html,.css,.zip,.rar") }}
+                                </div>
+                                
+                                <div class="file-info">
+                                    <i class="fas fa-check-circle text-success me-1"></i>
+                                    Supported formats: TXT, PDF, Images, DOC, Code files, ZIP
+                                </div>
+                                
+                                <div class="selected-files" id="selectedFiles"></div>
+                                
+                                {% if form.files.errors %}
+                                    <div class="text-danger mt-1">
+                                        {% for error in form.files.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            <!-- Action Buttons -->
+                            <div class="text-center">
+                                <a href="{{ url_for('overdue_tasks') }}" class="btn btn-secondary me-3">
+                                    <i class="fas fa-arrow-left me-1"></i>
+                                    Cancel
+                                </a>
+                                {{ form.submit(class="btn btn-primary") }}
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // File upload handling
+        const fileUploadArea = document.getElementById('fileUploadArea');
+        const fileInput = document.querySelector('input[type="file"]');
+        const selectedFilesDiv = document.getElementById('selectedFiles');
+
+        // Click to browse
+        fileUploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // Drag and drop functionality
+        fileUploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            fileUploadArea.classList.add('dragover');
+        });
+
+        fileUploadArea.addEventListener('dragleave', () => {
+            fileUploadArea.classList.remove('dragover');
+        });
+
+        fileUploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            fileUploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            fileInput.files = files;
+            displaySelectedFiles(files);
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            displaySelectedFiles(e.target.files);
+        });
+
+        // Display selected files
+        function displaySelectedFiles(files) {
+            selectedFilesDiv.innerHTML = '';
+            if (files.length === 0) return;
+
+            const fileList = document.createElement('div');
+            fileList.innerHTML = '<strong>Selected Files:</strong>';
+            
+            Array.from(files).forEach((file, index) => {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item';
+                fileItem.innerHTML = `
+                    <span>
+                        <i class="fas fa-file me-2"></i>
+                        ${file.name} (${formatFileSize(file.size)})
+                    </span>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFile(${index})">
+                        <i class="fas fa-times"></i>
+                    </button>
+                `;
+                fileList.appendChild(fileItem);
+            });
+            
+            selectedFilesDiv.appendChild(fileList);
+        }
+
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Remove file (simplified - in reality you'd need more complex handling for multiple files)
+        function removeFile(index) {
+            // This is a simplified version - proper implementation would require
+            // manipulating the FileList object which is readonly
+            fileInput.value = '';
+            selectedFilesDiv.innerHTML = '';
+        }
+    </script>
+</body>
+</html>
