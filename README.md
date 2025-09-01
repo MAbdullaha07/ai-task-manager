@@ -32,7 +32,7 @@ AI Task Manager is an intelligent web application that revolutionizes project ma
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/yourusername/ai-task-manager.git
+   git clone https://github.com/MAbdullaha07/ai-task-manager.git
    cd ai-task-manager
    ```
 
